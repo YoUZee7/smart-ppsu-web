@@ -1,5 +1,4 @@
 const express = require('express');
-const cors = require('cors');
 const { Pool } = require('pg');
 const bcrypt = require('bcrypt');
 const { createClient } = require('@supabase/supabase-js');
@@ -7,15 +6,24 @@ require('dotenv').config();
 
 const app = express();
 
-// --- KONFIGURASI CORS JURUS PAMUNGKAS (ANTI VERCEL BLOCK) ---
-app.use(cors({
-    origin: '*', // Izinkan semua domain (Sangat aman untuk tahap ini)
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept']
-}));
-
-// Tangani HTTP OPTIONS (Preflight) secara eksplisit agar Vercel merespons HTTP 200 OK
-app.options('*', cors());
+// --- JURUS CORS MANUAL (KEBAL BUG EXPRESS 5 & VERCEL) ---
+app.use((req, res, next) => {
+    // 1. Izinkan semua domain mengakses backend ini
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    
+    // 2. Izinkan metode HTTP yang dibutuhkan
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
+    
+    // 3. Izinkan header yang dibawa oleh frontend
+    res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+    
+    // 4. Tangkap "Surat Izin" (Preflight OPTIONS) dari Vercel/Browser dan langsung beri cap 200 OK
+    if (req.method === 'OPTIONS') {
+        return res.status(200).end();
+    }
+    
+    next();
+});
 
 app.use(express.json({ limit: '10mb' })); 
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
@@ -163,7 +171,10 @@ app.put('/api/perizinan/:id/status', async (req, res) => {
     } catch (err) { res.status(500).json({ status: "error", pesan: "Gagal memperbarui status izin" }); }
 });
 
-app.get('/', (req, res) => { res.json({ message: "API Smart PPSU Active" }); });
+// Penanganan Route Dasar
+app.get('/', (req, res) => {
+    res.json({ message: "API Smart PPSU Active" });
+});
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server API berjalan di http://localhost:${PORT}`));
