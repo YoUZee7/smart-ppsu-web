@@ -5,7 +5,14 @@ import axios from 'axios';
 const API_URL = import.meta.env.DEV ? 'http://localhost:5000/api' : 'https://smart-ppsu-api.vercel.app/api'; 
 const theme = { hijau: '#57B580', biru: '#4D8FC0', bg: '#f4f7f6', putih: '#ffffff', teksGelap: '#2c3e50', teksPudar: '#7f8c8d', hijauBinar: '#10B981', merah: '#ef4444', kuning: '#f59e0b' };
 
-// --- AURA BACKGROUND ---
+const getLocalYYYYMMDD = (dateValue) => {
+  const d = new Date(dateValue);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+};
+
 function AuraBackground({ children }) {
   return (
     <div style={{ position: "relative", overflow: "hidden", minHeight: "100vh" }}>
@@ -16,7 +23,40 @@ function AuraBackground({ children }) {
   );
 }
 
-// --- IKON SVG ---
+function Toast({ show, type, message, onClose }) {
+  if (!show) return null;
+  const bg = type === 'error' ? theme.merah : theme.hijauBinar;
+  return (
+    <>
+      <style>{`@keyframes fadeInDown { from { opacity: 0; transform: translate(-50%, -20px); } to { opacity: 1; transform: translate(-50%, 0); } }`}</style>
+      <div style={{ position: 'fixed', top: '20px', left: '50%', transform: 'translateX(-50%)', backgroundColor: bg, color: '#fff', padding: '12px 24px', borderRadius: '30px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', zIndex: 9999, display: 'flex', alignItems: 'center', gap: '15px', fontWeight: 'bold', fontSize: '14px', animation: 'fadeInDown 0.3s ease-out' }}>
+        {message}
+        <span onClick={onClose} style={{ cursor: 'pointer', fontSize: '18px', lineHeight: '1' }}>×</span>
+      </div>
+    </>
+  );
+}
+
+function PaginationControls({ currentPage, totalPages, setCurrentPage }) {
+  if (totalPages <= 1) return null;
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '15px 20px', borderTop: '1px solid rgba(0,0,0,0.05)', backgroundColor: 'rgba(255,255,255,0.3)' }}>
+      <button disabled={currentPage === 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: currentPage === 1 ? '#e2e8f0' : theme.biru, color: currentPage === 1 ? '#94a3b8' : '#fff', fontWeight: 'bold', cursor: currentPage === 1 ? 'not-allowed' : 'pointer', transition: '0.2s' }}>← Sebelumnya</button>
+      <span style={{ fontSize: '13px', fontWeight: '600', color: theme.teksPudar }}>Halaman {currentPage} dari {totalPages}</span>
+      <button disabled={currentPage === totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} style={{ padding: '8px 16px', borderRadius: '8px', border: 'none', backgroundColor: currentPage === totalPages ? '#e2e8f0' : theme.biru, color: currentPage === totalPages ? '#94a3b8' : '#fff', fontWeight: 'bold', cursor: currentPage === totalPages ? 'not-allowed' : 'pointer', transition: '0.2s' }}>Selanjutnya →</button>
+    </div>
+  );
+}
+
+function MapLink({ lat, lon }) {
+  if (!lat || !lon) return <span style={{color: theme.teksPudar}}>-</span>;
+  return (
+    <a href={`https://www.google.com/maps?q=${lat},${lon}`} target="_blank" rel="noreferrer" style={{color: theme.biru, textDecoration: 'none', fontWeight: 'bold', backgroundColor: '#eff6ff', padding: '4px 8px', borderRadius: '6px', fontSize: '12px', display: 'inline-block', whiteSpace: 'nowrap'}}>
+      🗺️ {lat}, {lon}
+    </a>
+  );
+}
+
 const Icons = {
   Logo: ({ color = theme.hijau }) => ( <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg> ),
   Laporan: ({ color = theme.biru }) => ( <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><line x1="10" y1="9" x2="8" y2="9"/></svg> ),
@@ -39,7 +79,6 @@ function AppHeader({ title, email, onLogout }) {
   );
 }
 
-// --- 1. KOMPONEN LOGIN & REGISTER ---
 function Login({ setUser }) {
   const [credentials, setCredentials] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
@@ -153,20 +192,28 @@ function LupaPassword() {
   );
 }
 
-// --- 2. PEGAWAI DASHBOARD (MOBILE-FIRST DENGAN FITUR KAMERA NATIVE) ---
+// --- PEGAWAI DASHBOARD ---
 function PegawaiDashboard({ user, onLogout }) {
   const [activeTab, setActiveTab] = useState('beranda');
   const [isMobile, setIsMobile] = useState(window.innerWidth <= 768);
-  const [status, setStatus] = useState({ type: '', msg: '' });
   const [isLoading, setIsLoading] = useState(false);
+  const [toast, setToast] = useState({ show: false, type: '', msg: '' });
 
-  // States untuk Form
+  const showToast = (type, msg) => {
+    setToast({ show: true, type, msg });
+    setTimeout(() => setToast({ show: false, type: '', msg: '' }), 3000);
+  };
+
   const [laporanStep, setLaporanStep] = useState(1);
   const [formLaporan, setFormLaporan] = useState({ nama_pegawai: user.email, deskripsi_pekerjaan: '', foto_url: '', latitude: '', longitude: '', progress: 0 });
   const [lokasiAbsen, setLokasiAbsen] = useState({ latitude: '', longitude: '' });
-  const [fotoAbsen, setFotoAbsen] = useState(''); // Akan diisi Base64 string dari foto Kamera
+  const [fotoAbsen, setFotoAbsen] = useState(''); 
   const [formIzin, setFormIzin] = useState({ pengguna_id: user.id, jenis_izin: 'Sakit', keterangan: '', tanggal_mulai: '', tanggal_selesai: '' });
   const [riwayat, setRiwayat] = useState({ absensi: [], laporan: [], izin: [] });
+  
+  const [detailRiwayat, setDetailRiwayat] = useState(null); 
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth <= 768);
@@ -190,72 +237,82 @@ function PegawaiDashboard({ user, onLogout }) {
   };
 
   const getGPS = (setTargetLocation) => {
-    setStatus({ type: 'info', msg: 'Mencari lokasi GPS...' });
+    showToast('info', 'Mencari lokasi GPS...');
     navigator.geolocation.getCurrentPosition(
       (pos) => { 
         setTargetLocation((prev) => ({ ...prev, latitude: pos.coords.latitude, longitude: pos.coords.longitude })); 
-        setStatus({ type: 'success', msg: 'Lokasi berhasil dilacak!' }); 
+        showToast('success', 'Lokasi berhasil dilacak!'); 
       },
-      () => setStatus({ type: 'error', msg: 'Gagal melacak. Pastikan GPS aktif!' })
+      () => showToast('error', 'Gagal melacak. Pastikan GPS aktif!')
     );
   };
 
-  // Fungsi Pemicu Native Camera (Merubah Gambar ke Base64 Teks)
   const handleCaptureCamera = (e, setTargetState) => {
     const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setTargetState(reader.result);
+    if (!file) return;
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target.result;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scaleSize = 800 / img.width;
+        canvas.width = 800;
+        canvas.height = img.height * scaleSize;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setTargetState(canvas.toDataURL('image/jpeg', 0.7));
       };
-      reader.readAsDataURL(file);
-    }
+    };
   };
 
   const submitLaporan = async (e) => {
-    e.preventDefault(); setIsLoading(true); setStatus({ type: 'info', msg: 'Menyimpan laporan...' });
+    e.preventDefault(); setIsLoading(true); showToast('info', 'Menyimpan laporan...');
     try {
       await axios.post(`${API_URL}/laporan`, formLaporan);
-      setStatus({ type: 'success', msg: 'Laporan berhasil dikirim!' });
+      showToast('success', 'Laporan berhasil dikirim!');
       setFormLaporan({ nama_pegawai: user.email, deskripsi_pekerjaan: '', foto_url: '', latitude: '', longitude: '', progress: 0 });
       setLaporanStep(1);
-      setTimeout(() => { setActiveTab('beranda'); setStatus({ type: '', msg: '' }); }, 2000);
-    } catch (err) { setStatus({ type: 'error', msg: 'Gagal mengirim laporan.' }); } finally { setIsLoading(false); }
+      setTimeout(() => { setActiveTab('beranda'); }, 2000);
+    } catch (err) { showToast('error', 'Gagal mengirim laporan.'); } finally { setIsLoading(false); }
   };
 
   const submitAbsen = async (tipe) => {
-    // Validasi Foto Selfie
-    if (!fotoAbsen) {
-      setStatus({ type: 'error', msg: 'Wajib melampirkan foto selfie absen!' });
-      return;
-    }
-    setIsLoading(true); setStatus({ type: 'info', msg: `Memproses absen ${tipe}...` });
+    if (!fotoAbsen) { showToast('error', 'Wajib melampirkan foto selfie!'); return; }
+    setIsLoading(true); showToast('info', `Memproses absen ${tipe}...`);
     try {
-      await axios.post(`${API_URL}/absensi`, { pengguna_id: user.id, latitude: lokasiAbsen.latitude, longitude: lokasiAbsen.longitude, tipe });
-      setStatus({ type: 'success', msg: `Berhasil absen ${tipe}!` }); 
+      await axios.post(`${API_URL}/absensi`, { pengguna_id: user.id, latitude: lokasiAbsen.latitude, longitude: lokasiAbsen.longitude, tipe, foto_url: fotoAbsen });
+      showToast('success', `Berhasil absen ${tipe}!`); 
       setLokasiAbsen({ latitude: '', longitude: '' }); setFotoAbsen('');
-      setTimeout(() => { setActiveTab('beranda'); setStatus({ type: '', msg: '' }); }, 2000);
-    } catch (err) { setStatus({ type: 'error', msg: 'Gagal memproses absensi.' }); } finally { setIsLoading(false); }
+      fetchRiwayat(); 
+      setTimeout(() => { setActiveTab('beranda'); }, 2000);
+    } catch (err) { showToast('error', 'Gagal memproses absensi.'); } finally { setIsLoading(false); }
   };
 
   const submitIzin = async (e) => {
-    e.preventDefault(); setIsLoading(true); setStatus({ type: 'info', msg: 'Mengirim pengajuan izin...' });
+    e.preventDefault(); setIsLoading(true); showToast('info', 'Mengirim pengajuan izin...');
     try {
       await axios.post(`${API_URL}/perizinan`, formIzin);
-      setStatus({ type: 'success', msg: 'Pengajuan izin berhasil dikirim!' });
+      showToast('success', 'Pengajuan izin berhasil dikirim!');
       setFormIzin({ pengguna_id: user.id, jenis_izin: 'Sakit', keterangan: '', tanggal_mulai: '', tanggal_selesai: '' });
-      setTimeout(() => { setActiveTab('riwayat'); setStatus({ type: '', msg: '' }); }, 2000);
-    } catch (err) { setStatus({ type: 'error', msg: 'Gagal mengajukan izin.' }); } finally { setIsLoading(false); }
+      setTimeout(() => { setActiveTab('riwayat'); }, 2000);
+    } catch (err) { showToast('error', 'Gagal mengajukan izin.'); } finally { setIsLoading(false); }
   };
 
-  const sudahAbsenMasuk = riwayat.absensi.some(a => new Date(a.waktu_masuk).toDateString() === new Date().toDateString());
+  const absenHariIni = riwayat.absensi.find(a => new Date(a.waktu_masuk).toDateString() === new Date().toDateString());
+  const sudahMasuk = !!absenHariIni;
+  const sudahKeluar = absenHariIni && !!absenHariIni.waktu_keluar;
+
+  const openDetailRiwayat = (kategori) => { setDetailRiwayat(kategori); setCurrentPage(1); };
+  const renderDataBerdasarkanPaging = (data) => { const idxAkhir = currentPage * itemsPerPage; const idxAwal = idxAkhir - itemsPerPage; return data.slice(idxAwal, idxAkhir); };
 
   return (
     <AuraBackground>
+      <Toast show={toast.show} type={toast.type} message={toast.msg} onClose={() => setToast({...toast, show:false})} />
       {!isMobile && <AppHeader title="Portal Pegawai" email={user.email} onLogout={onLogout} />}
       <div style={{ maxWidth: '600px', margin: isMobile ? '0 auto' : '30px auto', padding: isMobile ? '20px' : '0 20px', flex: 1, width: '100%', paddingBottom: isMobile ? '100px' : '20px' }}>
         
-        {/* -- BERANDA -- */}
         {activeTab === 'beranda' && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', marginTop: isMobile ? '10px' : '0' }}>
@@ -267,10 +324,21 @@ function PegawaiDashboard({ user, onLogout }) {
             </div>
 
             <div style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.6) 100%)', backdropFilter: 'blur(10px)', borderRadius: '24px', padding: '30px', textAlign: 'center', border: '1px solid rgba(255,255,255,0.8)', boxShadow: '0 15px 30px rgba(0,0,0,0.05)', marginBottom: '25px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '10px', color: sudahAbsenMasuk ? theme.hijauBinar : theme.kuning }}><Icons.Absensi color={sudahAbsenMasuk ? theme.hijauBinar : theme.kuning} /> <span style={{ fontWeight: '700' }}>Absen Hari Ini</span></div>
-              <h2 style={{ margin: '0 0 5px 0', fontSize: '28px', fontWeight: '800', color: theme.teksGelap }}>{sudahAbsenMasuk ? 'Sudah Absen' : 'Belum Absen'}</h2>
-              <p style={{ margin: '0 0 25px 0', fontSize: '13px', color: theme.teksPudar }}>{sudahAbsenMasuk ? 'Terima kasih telah hadir bertugas hari ini.' : 'Anda belum melakukan absensi masuk hari ini.'}</p>
-              {!sudahAbsenMasuk && <button onClick={() => {setActiveTab('absensi'); setStatus({type:'', msg:''});}} style={{ width: '100%', padding: '16px', borderRadius: '16px', border: 'none', backgroundColor: theme.hijauBinar, color: '#fff', fontWeight: '800', fontSize: '16px', cursor: 'pointer', boxShadow: '0 4px 15px rgba(16, 185, 129, 0.3)' }}>Lakukan Absensi Sekarang</button>}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '10px', color: (sudahMasuk && !sudahKeluar) ? theme.biru : sudahKeluar ? theme.hijauBinar : theme.kuning }}>
+                <Icons.Absensi color={(sudahMasuk && !sudahKeluar) ? theme.biru : sudahKeluar ? theme.hijauBinar : theme.kuning} /> 
+                <span style={{ fontWeight: '700' }}>Status Kehadiran</span>
+              </div>
+              <h2 style={{ margin: '0 0 5px 0', fontSize: '28px', fontWeight: '800', color: theme.teksGelap }}>
+                {!sudahMasuk ? 'Belum Absen' : !sudahKeluar ? 'Sedang Bertugas' : 'Tugas Selesai'}
+              </h2>
+              <p style={{ margin: '0 0 25px 0', fontSize: '13px', color: theme.teksPudar }}>
+                {!sudahMasuk ? 'Anda belum melakukan absensi masuk hari ini.' : !sudahKeluar ? 'Jangan lupa melakukan absen pulang setelah pekerjaan selesai.' : 'Terima kasih telah hadir bertugas hari ini.'}
+              </p>
+              {!sudahKeluar && (
+                <button onClick={() => {setActiveTab('absensi');}} style={{ width: '100%', padding: '16px', borderRadius: '16px', border: 'none', backgroundColor: !sudahMasuk ? theme.hijauBinar : theme.kuning, color: '#fff', fontWeight: '800', fontSize: '16px', cursor: 'pointer', boxShadow: `0 4px 15px ${!sudahMasuk ? 'rgba(16, 185, 129, 0.3)' : 'rgba(245, 158, 11, 0.3)'}` }}>
+                  {!sudahMasuk ? 'Lakukan Absen Masuk' : 'Lakukan Absen Pulang'}
+                </button>
+              )}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '15px', marginBottom: '30px' }}>
@@ -280,7 +348,7 @@ function PegawaiDashboard({ user, onLogout }) {
                 { id: 'izin', icon: <Icons.Izin color="#f59e0b"/>, title: 'Cuti/Izin', desc: 'Ajukan ketidakhadiran' },
                 { id: 'riwayat', icon: <Icons.Chart color="#8b5cf6"/>, title: 'Riwayat', desc: 'Histori aktivitas' }
               ].map(item => (
-                <div key={item.id} onClick={() => {setActiveTab(item.id); setStatus({type:'', msg:''});}} style={{ backgroundColor: 'rgba(255,255,255,0.7)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.6)' }}>
+                <div key={item.id} onClick={() => {setActiveTab(item.id); setDetailRiwayat(null);}} style={{ backgroundColor: 'rgba(255,255,255,0.7)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.6)' }}>
                   <div style={{ marginBottom: '10px' }}>{item.icon}</div><h4 style={{ margin: '0 0 5px 0', color: theme.teksGelap, fontSize: '15px', fontWeight: '700' }}>{item.title}</h4><p style={{ margin: 0, fontSize: '11px', color: theme.teksPudar }}>{item.desc}</p>
                 </div>
               ))}
@@ -288,7 +356,6 @@ function PegawaiDashboard({ user, onLogout }) {
           </div>
         )}
 
-        {/* -- ABSENSI (DENGAN KAMERA NATIVE) -- */}
         {activeTab === 'absensi' && (
           <div style={{ backgroundColor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(10px)', padding: '30px 25px', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.6)' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: '25px', gap: '15px' }}><button onClick={() => setActiveTab('beranda')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>←</button><h2 style={{ margin: 0, color: theme.teksGelap, fontSize: '20px', fontWeight: '800' }}>Proses Absensi</h2></div>
@@ -296,17 +363,14 @@ function PegawaiDashboard({ user, onLogout }) {
             <div style={{ padding: '20px', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: '16px', border: '1px dashed rgba(0,0,0,0.2)', marginBottom: '20px' }}>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '10px' }}>1. Lokasi Penugasan (GPS)</label>
               <button type="button" onClick={() => getGPS(setLokasiAbsen)} style={{cursor: 'pointer', padding: '12px 20px', backgroundColor: '#eff6ff', color: theme.biru, border: 'none', borderRadius: '10px', fontWeight: 'bold', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}><Icons.Pin color={theme.biru} /> Dapatkan Koordinat</button>
-              {lokasiAbsen.latitude && <div style={{marginTop: '10px', fontSize: '12px', color: theme.hijauBinar, textAlign: 'center', fontWeight: '700'}}>Terdeteksi: {lokasiAbsen.latitude}, {lokasiAbsen.longitude}</div>}
+              {lokasiAbsen.latitude && <div style={{marginTop: '10px', textAlign: 'center'}}><MapLink lat={lokasiAbsen.latitude} lon={lokasiAbsen.longitude} /></div>}
             </div>
 
             <div style={{ padding: '20px', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: '16px', border: '1px dashed rgba(0,0,0,0.2)', marginBottom: '25px' }}>
               <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '10px' }}>2. Foto Selfie Di Lokasi</label>
-              
               {!fotoAbsen ? (
-                // Pemicu Native Camera HP (Kamera Depan)
                 <input type="file" accept="image/*" capture="user" onChange={(e) => handleCaptureCamera(e, setFotoAbsen)} style={{width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)', boxSizing: 'border-box', backgroundColor: '#fff', cursor: 'pointer'}} />
               ) : (
-                // Preview Gambar Base64
                 <div style={{ textAlign: 'center' }}>
                   <img src={fotoAbsen} alt="Selfie Bukti" style={{ width: '100%', maxHeight: '250px', objectFit: 'cover', borderRadius: '12px', marginBottom: '15px', border: '2px solid #e2e8f0' }} />
                   <button type="button" onClick={() => setFotoAbsen('')} style={{ padding: '10px 20px', background: theme.merah, color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer' }}>Ganti Foto</button>
@@ -315,14 +379,12 @@ function PegawaiDashboard({ user, onLogout }) {
             </div>
 
             <div style={{display: 'flex', gap: '15px'}}>
-              <button onClick={() => submitAbsen('masuk')} disabled={isLoading || !lokasiAbsen.latitude || !fotoAbsen} style={{flex: 1, padding: '15px', backgroundColor: (!lokasiAbsen.latitude || !fotoAbsen) ? '#cbd5e1' : theme.biru, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer'}}>Absen Masuk</button>
-              <button onClick={() => submitAbsen('keluar')} disabled={isLoading || !lokasiAbsen.latitude || !fotoAbsen} style={{flex: 1, padding: '15px', backgroundColor: (!lokasiAbsen.latitude || !fotoAbsen) ? '#cbd5e1' : theme.kuning, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer'}}>Absen Pulang</button>
+              <button onClick={() => submitAbsen('masuk')} disabled={isLoading || !lokasiAbsen.latitude || !fotoAbsen || sudahMasuk} style={{flex: 1, padding: '15px', backgroundColor: (!lokasiAbsen.latitude || !fotoAbsen || sudahMasuk) ? '#cbd5e1' : theme.biru, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer'}}>Absen Masuk</button>
+              <button onClick={() => submitAbsen('keluar')} disabled={isLoading || !lokasiAbsen.latitude || !fotoAbsen || !sudahMasuk || sudahKeluar} style={{flex: 1, padding: '15px', backgroundColor: (!lokasiAbsen.latitude || !fotoAbsen || !sudahMasuk || sudahKeluar) ? '#cbd5e1' : theme.kuning, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer'}}>Absen Pulang</button>
             </div>
-            {status.msg && <p style={{color: status.type === 'error' ? theme.merah : theme.hijauBinar, textAlign: 'center', marginTop: '15px', fontWeight: '600'}}>{status.msg}</p>}
           </div>
         )}
 
-        {/* -- LAPORAN (MULTI-STEP DENGAN KAMERA) -- */}
         {activeTab === 'laporan' && (
           <div style={{ backgroundColor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(10px)', padding: '30px 25px', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.6)' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: '25px', gap: '15px' }}><button onClick={() => setActiveTab('beranda')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>←</button><h2 style={{ margin: 0, color: theme.teksGelap, fontSize: '20px', fontWeight: '800' }}>Buat Laporan</h2></div>
@@ -337,7 +399,7 @@ function PegawaiDashboard({ user, onLogout }) {
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>Lokasi Pekerjaan (GPS)</label>
                   <button type="button" onClick={() => getGPS(setFormLaporan)} style={{cursor: 'pointer', padding: '12px 20px', backgroundColor: '#eff6ff', color: theme.biru, border: 'none', borderRadius: '10px', fontWeight: 'bold', width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}><Icons.Pin color={theme.biru} /> Dapatkan Koordinat</button>
-                  {formLaporan.latitude && <div style={{marginTop: '10px', fontSize: '12px', color: theme.hijauBinar, fontWeight: '700'}}>Terdeteksi: {formLaporan.latitude}, {formLaporan.longitude}</div>}
+                  {formLaporan.latitude && <div style={{marginTop: '10px', textAlign: 'center'}}><MapLink lat={formLaporan.latitude} lon={formLaporan.longitude} /></div>}
                 </div>
                 <div><label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>Deskripsi Pekerjaan</label><textarea placeholder="Membersihkan saluran air..." required rows="4" style={{width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)', outline: 'none', boxSizing: 'border-box'}} value={formLaporan.deskripsi_pekerjaan} onChange={e => setFormLaporan({...formLaporan, deskripsi_pekerjaan: e.target.value})} /></div>
                 <div>
@@ -353,12 +415,9 @@ function PegawaiDashboard({ user, onLogout }) {
                 <div style={{ padding: '20px', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: '16px', border: '1px dashed rgba(0,0,0,0.2)' }}>
                   <div style={{textAlign: 'center', marginBottom: '15px'}}><Icons.Camera color={theme.teksPudar} /></div>
                   <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '10px', textAlign: 'center' }}>Lampirkan Foto Bukti</label>
-                  
                   {!formLaporan.foto_url ? (
-                    // Pemicu Native Camera (Kamera Belakang)
                     <input type="file" accept="image/*" capture="environment" onChange={(e) => handleCaptureCamera(e, (val) => setFormLaporan({...formLaporan, foto_url: val}))} style={{width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)', boxSizing: 'border-box', backgroundColor: '#fff', cursor: 'pointer'}} />
                   ) : (
-                    // Preview Gambar Base64
                     <div style={{ textAlign: 'center' }}>
                       <img src={formLaporan.foto_url} alt="Bukti Laporan" style={{ width: '100%', maxHeight: '250px', objectFit: 'cover', borderRadius: '12px', marginBottom: '15px', border: '2px solid #e2e8f0' }} />
                       <button type="button" onClick={() => setFormLaporan({...formLaporan, foto_url: ''})} style={{ padding: '10px 20px', background: theme.merah, color: '#fff', border: 'none', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer' }}>Ganti Foto</button>
@@ -371,11 +430,9 @@ function PegawaiDashboard({ user, onLogout }) {
                 </div>
               </form>
             )}
-            {status.msg && <p style={{color: status.type === 'error' ? theme.merah : theme.hijauBinar, textAlign: 'center', marginTop: '15px', fontWeight: '600'}}>{status.msg}</p>}
           </div>
         )}
 
-        {/* -- CUTI / IZIN -- */}
         {activeTab === 'izin' && (
           <div style={{ backgroundColor: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(10px)', padding: '30px 25px', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.6)' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: '25px', gap: '15px' }}><button onClick={() => setActiveTab('beranda')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>←</button><h2 style={{ margin: 0, color: theme.teksGelap, fontSize: '20px', fontWeight: '800' }}>Pengajuan Izin</h2></div>
@@ -395,61 +452,115 @@ function PegawaiDashboard({ user, onLogout }) {
               <div><label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '8px' }}>Keterangan / Alasan</label><textarea placeholder="Tuliskan alasan lengkap..." required rows="3" style={{width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid rgba(0,0,0,0.1)', boxSizing: 'border-box'}} value={formIzin.keterangan} onChange={e => setFormIzin({...formIzin, keterangan: e.target.value})} /></div>
               <button type="submit" disabled={isLoading} style={{padding: '16px', backgroundColor: theme.hijau, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer', marginTop: '10px' }}>Kirim Pengajuan</button>
             </form>
-            {status.msg && <p style={{color: status.type === 'error' ? theme.merah : theme.hijauBinar, textAlign: 'center', marginTop: '15px', fontWeight: '600'}}>{status.msg}</p>}
           </div>
         )}
 
-        {/* -- RIWAYAT (DENGAN TOMBOL KEMBALI) -- */}
         {activeTab === 'riwayat' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {/* TAMBAHAN: Tombol Kembali untuk Riwayat */}
-            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '10px', marginTop: isMobile ? '10px' : '0', gap: '15px' }}>
-              <button onClick={() => setActiveTab('beranda')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.7)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>←</button>
-              <h2 style={{ color: theme.teksGelap, fontWeight: '800', margin: 0 }}>Riwayat Aktivitas</h2>
-            </div>
-            
-            <div style={{ backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px' }}>
-              <h4 style={{ margin: '0 0 15px 0', color: theme.teksGelap }}>Laporan Saya</h4>
-              {riwayat.laporan.length === 0 ? <p style={{fontSize: '12px', color: theme.teksPudar}}>Belum ada laporan.</p> : 
-                riwayat.laporan.map(item => (
-                  <div key={item.id} style={{ padding: '15px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '13px' }}>
-                    <div style={{fontWeight: '700', color: theme.teksGelap}}>{item.deskripsi_pekerjaan}</div>
-                    <div style={{display: 'flex', justifyContent: 'space-between', marginTop: '5px', color: theme.teksPudar}}>
-                      <span>{new Date(item.waktu_laporan).toLocaleDateString('id-ID')}</span>
-                      <span style={{fontWeight: 'bold', color: item.progress === 100 ? theme.hijauBinar : theme.kuning}}>{item.progress}% Selesai</span>
+            {!detailRiwayat ? (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', marginBottom: '10px', marginTop: isMobile ? '10px' : '0', gap: '15px' }}>
+                  <button onClick={() => setActiveTab('beranda')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.7)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>←</button>
+                  <h2 style={{ color: theme.teksGelap, fontWeight: '800', margin: 0 }}>Ringkasan Riwayat</h2>
+                </div>
+                
+                <div style={{ backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                    <h4 style={{ margin: 0, color: theme.teksGelap }}>Laporan Terbaru</h4>
+                    {riwayat.laporan.length > 3 && (
+                      <button onClick={() => openDetailRiwayat('laporan')} style={{ fontSize: '12px', color: '#fff', backgroundColor: theme.biru, border: 'none', padding: '5px 12px', borderRadius: '15px', cursor: 'pointer', fontWeight: 'bold' }}>Lihat Semua &gt;</button>
+                    )}
+                  </div>
+                  {riwayat.laporan.length === 0 ? <p style={{fontSize: '12px', color: theme.teksPudar}}>Belum ada laporan.</p> : 
+                    riwayat.laporan.slice(0, 3).map(item => (
+                      <div key={item.id} style={{ padding: '15px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '13px' }}>
+                        <div style={{fontWeight: '700', color: theme.teksGelap}}>{item.deskripsi_pekerjaan}</div>
+                        <div style={{display: 'flex', justifyContent: 'space-between', marginTop: '5px', color: theme.teksPudar}}>
+                          <span>{new Date(item.waktu_laporan).toLocaleDateString('id-ID')}</span>
+                          <span style={{fontWeight: 'bold', color: item.progress === 100 ? theme.hijauBinar : theme.kuning}}>{item.progress}% Selesai</span>
+                        </div>
+                      </div>
+                    ))
+                  }
+                </div>
+
+                <div style={{ backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                    <h4 style={{ margin: 0, color: theme.teksGelap }}>Absensi Terbaru</h4>
+                    {riwayat.absensi.length > 3 && (
+                      <button onClick={() => openDetailRiwayat('absensi')} style={{ fontSize: '12px', color: '#fff', backgroundColor: theme.biru, border: 'none', padding: '5px 12px', borderRadius: '15px', cursor: 'pointer', fontWeight: 'bold' }}>Lihat Semua &gt;</button>
+                    )}
+                  </div>
+                  {riwayat.absensi.length === 0 ? <p style={{fontSize: '12px', color: theme.teksPudar}}>Belum ada absensi.</p> : 
+                    riwayat.absensi.slice(0, 3).map(item => (
+                      <div key={item.id} style={{ padding: '15px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '13px', display: 'flex', justifyContent: 'space-between' }}>
+                        <span style={{fontWeight: '600'}}>{new Date(item.waktu_masuk).toLocaleDateString('id-ID')}</span>
+                        <span style={{color: theme.hijauBinar, fontWeight: 'bold'}}>Hadir</span>
+                      </div>
+                    ))
+                  }
+                </div>
+
+                <div style={{ backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                    <h4 style={{ margin: 0, color: theme.teksGelap }}>Pengajuan Izin Terbaru</h4>
+                    {riwayat.izin.length > 3 && (
+                      <button onClick={() => openDetailRiwayat('izin')} style={{ fontSize: '12px', color: '#fff', backgroundColor: theme.biru, border: 'none', padding: '5px 12px', borderRadius: '15px', cursor: 'pointer', fontWeight: 'bold' }}>Lihat Semua &gt;</button>
+                    )}
+                  </div>
+                  {riwayat.izin.length === 0 ? <p style={{fontSize: '12px', color: theme.teksPudar}}>Belum ada pengajuan izin.</p> : 
+                    riwayat.izin.slice(0, 3).map(item => (
+                      <div key={item.id} style={{ padding: '15px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '13px' }}>
+                        <div style={{display: 'flex', justifyContent: 'space-between'}}>
+                          <span style={{fontWeight: '700', color: theme.teksGelap}}>{item.jenis_izin}</span>
+                          <span style={{fontWeight: 'bold', color: item.status_validasi === 'menunggu' ? theme.kuning : item.status_validasi === 'disetujui' ? theme.hijauBinar : theme.merah}}>{item.status_validasi.toUpperCase()}</span>
+                        </div>
+                        <div style={{marginTop: '5px', color: theme.teksPudar}}>{item.keterangan}</div>
+                      </div>
+                    ))
+                  }
+                </div>
+              </>
+            ) : (
+              <div style={{ backgroundColor: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', borderRadius: '24px', overflow: 'hidden', border: '1px solid rgba(255,255,255,0.6)', marginTop: isMobile ? '10px' : '0' }}>
+                <div style={{ display: 'flex', alignItems: 'center', padding: '25px', borderBottom: '1px solid rgba(0,0,0,0.05)' }}>
+                  <button onClick={() => setDetailRiwayat(null)} style={{ cursor: 'pointer', border: 'none', background: '#f1f5f9', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold', marginRight: '15px' }}>← Kembali</button>
+                  <h2 style={{ margin: 0, color: theme.teksGelap, fontSize: '20px', fontWeight: '800' }}>
+                    Seluruh {detailRiwayat === 'laporan' ? 'Laporan Saya' : detailRiwayat === 'absensi' ? 'Riwayat Absensi' : 'Pengajuan Izin'}
+                  </h2>
+                </div>
+                
+                <div style={{ padding: '0' }}>
+                  {detailRiwayat === 'laporan' && renderDataBerdasarkanPaging(riwayat.laporan).map(item => (
+                    <div key={item.id} style={{ padding: '20px 25px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '14px' }}>
+                      <div style={{fontWeight: '800', color: theme.teksGelap, marginBottom: '8px'}}>{item.deskripsi_pekerjaan}</div>
+                      <div style={{display: 'flex', justifyContent: 'space-between', color: theme.teksPudar}}>
+                        <span>{new Date(item.waktu_laporan).toLocaleDateString('id-ID')}</span>
+                        <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold', backgroundColor: item.progress === 100 ? '#ecfdf5' : '#fef3c7', color: item.progress === 100 ? '#047857' : '#b45309' }}>{item.progress}% Selesai</span>
+                      </div>
                     </div>
-                  </div>
-                ))
-              }
-            </div>
+                  ))}
 
-            <div style={{ backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px' }}>
-              <h4 style={{ margin: '0 0 15px 0', color: theme.teksGelap }}>Riwayat Absensi</h4>
-              {riwayat.absensi.length === 0 ? <p style={{fontSize: '12px', color: theme.teksPudar}}>Belum ada absensi.</p> : 
-                riwayat.absensi.map(item => (
-                  <div key={item.id} style={{ padding: '15px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '13px', display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{fontWeight: '600'}}>{new Date(item.waktu_masuk).toLocaleDateString('id-ID')}</span>
-                    <span style={{color: theme.hijauBinar, fontWeight: 'bold'}}>Hadir</span>
-                  </div>
-                ))
-              }
-            </div>
-
-            <div style={{ backgroundColor: 'rgba(255,255,255,0.85)', backdropFilter: 'blur(10px)', padding: '20px', borderRadius: '20px' }}>
-              <h4 style={{ margin: '0 0 15px 0', color: theme.teksGelap }}>Status Pengajuan Izin</h4>
-              {riwayat.izin.length === 0 ? <p style={{fontSize: '12px', color: theme.teksPudar}}>Belum ada pengajuan izin.</p> : 
-                riwayat.izin.map(item => (
-                  <div key={item.id} style={{ padding: '15px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '13px' }}>
-                    <div style={{display: 'flex', justifyContent: 'space-between'}}>
-                      <span style={{fontWeight: '700', color: theme.teksGelap}}>{item.jenis_izin}</span>
-                      <span style={{fontWeight: 'bold', color: item.status_validasi === 'menunggu' ? theme.kuning : item.status_validasi === 'disetujui' ? theme.hijauBinar : theme.merah}}>{item.status_validasi.toUpperCase()}</span>
+                  {detailRiwayat === 'absensi' && renderDataBerdasarkanPaging(riwayat.absensi).map(item => (
+                    <div key={item.id} style={{ padding: '20px 25px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{fontWeight: '700', color: theme.teksGelap}}>{new Date(item.waktu_masuk).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+                      <span style={{ padding: '6px 12px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold', backgroundColor: '#ecfdf5', color: '#047857' }}>Hadir</span>
                     </div>
-                    <div style={{marginTop: '5px', color: theme.teksPudar}}>{item.keterangan}</div>
-                  </div>
-                ))
-              }
-            </div>
+                  ))}
 
+                  {detailRiwayat === 'izin' && renderDataBerdasarkanPaging(riwayat.izin).map(item => (
+                    <div key={item.id} style={{ padding: '20px 25px', borderBottom: '1px solid rgba(0,0,0,0.05)', fontSize: '14px' }}>
+                      <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '8px'}}>
+                        <span style={{fontWeight: '800', color: theme.teksGelap}}>{item.jenis_izin}</span>
+                        <span style={{ padding: '4px 10px', borderRadius: '12px', fontSize: '12px', fontWeight: 'bold', backgroundColor: item.status_validasi === 'menunggu' ? '#fef3c7' : item.status_validasi === 'disetujui' ? '#ecfdf5' : '#fef2f2', color: item.status_validasi === 'menunggu' ? '#b45309' : item.status_validasi === 'disetujui' ? '#047857' : '#b91c1c' }}>{item.status_validasi.toUpperCase()}</span>
+                      </div>
+                      <div style={{color: theme.teksPudar}}>{item.keterangan}</div>
+                    </div>
+                  ))}
+                </div>
+                <PaginationControls currentPage={currentPage} setCurrentPage={setCurrentPage} totalPages={Math.ceil(riwayat[detailRiwayat].length / itemsPerPage)} />
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -462,7 +573,7 @@ function PegawaiDashboard({ user, onLogout }) {
             { id: 'absensi', icon: <Icons.Absensi color={activeTab === 'absensi' ? theme.hijauBinar : theme.teksPudar} />, label: 'Absensi' },
             { id: 'riwayat', icon: <Icons.Chart color={activeTab === 'riwayat' ? theme.hijauBinar : theme.teksPudar} />, label: 'Riwayat' }
           ].map(item => (
-            <div key={item.id} onClick={() => {setActiveTab(item.id); setStatus({type:'', msg:''});}} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }}>
+            <div key={item.id} onClick={() => {setActiveTab(item.id); setDetailRiwayat(null);}} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }}>
               {item.icon}
               <span style={{ fontSize: '10px', marginTop: '4px', fontWeight: '700', color: activeTab === item.id ? theme.hijauBinar : theme.teksPudar }}>{item.label}</span>
             </div>
@@ -473,7 +584,7 @@ function PegawaiDashboard({ user, onLogout }) {
   );
 }
 
-// --- 3. ADMIN DASHBOARD (DESKTOP ENTERPRISE) ---
+// --- ADMIN DASHBOARD ---
 function AdminDashboard({ user, onLogout }) {
   const [activeView, setActiveView] = useState('menu'); 
   const [laporan, setLaporan] = useState([]);
@@ -482,7 +593,21 @@ function AdminDashboard({ user, onLogout }) {
   const [perizinan, setPerizinan] = useState([]);
   
   const [selectedLaporan, setSelectedLaporan] = useState(null);
+  const [selectedAbsensi, setSelectedAbsensi] = useState(null); // STATE BARU UNTUK KARTU DETAIL ABSENSI
   const [catatanValidasi, setCatatanValidasi] = useState('');
+  
+  const [toast, setToast] = useState({ show: false, type: '', msg: '' });
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
+
+  const [filterTglAbsen, setFilterTglAbsen] = useState(getLocalYYYYMMDD(new Date()));
+  const [filterStatusLap, setFilterStatusLap] = useState('semua');
+  const [filterStatusIzin, setFilterStatusIzin] = useState('semua');
+
+  const showToast = (type, msg) => {
+    setToast({ show: true, type, msg });
+    setTimeout(() => setToast({ show: false, type: '', msg: '' }), 3000);
+  };
 
   useEffect(() => { 
     const fetchSemua = async () => {
@@ -496,23 +621,37 @@ function AdminDashboard({ user, onLogout }) {
     fetchSemua();
   }, [activeView]);
 
+  useEffect(() => { setCurrentPage(1); }, [activeView, filterTglAbsen, filterStatusLap, filterStatusIzin]);
+
   const handleRoleChange = async (id, newRole) => {
-    try { await axios.put(`${API_URL}/pengguna/${id}/role`, { role: newRole }); const res = await axios.get(`${API_URL}/pengguna`); setPengguna(res.data.data); } catch (err) { alert('Gagal!'); }
+    try { 
+      await axios.put(`${API_URL}/pengguna/${id}/role`, { role: newRole }); 
+      const res = await axios.get(`${API_URL}/pengguna`); 
+      setPengguna(res.data.data); 
+      showToast('success', 'Role berhasil diperbarui!');
+    } catch (err) { showToast('error', 'Gagal merubah role pengguna!'); }
   };
+
   const handleValidasiIzin = async (id, status_validasi) => {
-    try { await axios.put(`${API_URL}/perizinan/${id}/status`, { status_validasi }); const res = await axios.get(`${API_URL}/perizinan`); setPerizinan(res.data.data); } catch (err) { alert('Gagal!'); }
+    try { 
+      await axios.put(`${API_URL}/perizinan/${id}/status`, { status_validasi }); 
+      const res = await axios.get(`${API_URL}/perizinan`); 
+      setPerizinan(res.data.data); 
+      showToast('success', `Izin berhasil ${status_validasi}!`);
+    } catch (err) { showToast('error', 'Gagal memperbarui izin!'); }
   };
+
   const submitValidasiLaporan = async (status) => {
     try {
       await axios.put(`${API_URL}/laporan/${selectedLaporan.id}/validasi`, { status_validasi: status, catatan_admin: catatanValidasi });
-      alert(`Laporan berhasil ${status}!`);
+      showToast('success', `Laporan berhasil ${status}!`);
       setSelectedLaporan(null); setCatatanValidasi(''); setActiveView('laporan');
-    } catch (err) { alert('Gagal validasi laporan!'); }
+    } catch (err) { showToast('error', 'Gagal memvalidasi laporan!'); }
   };
 
   const statistik = {
     pegawai: pengguna.filter(p => p.role === 'pegawai').length,
-    hadir: absensi.length,
+    hadir: absensi.filter(a => getLocalYYYYMMDD(a.waktu_masuk) === getLocalYYYYMMDD(new Date())).length,
     izin: perizinan.filter(p => p.status_validasi === 'disetujui').length,
     lapTotal: laporan.length,
     lapSelesai: laporan.filter(l => l.progress === 100).length,
@@ -520,8 +659,27 @@ function AdminDashboard({ user, onLogout }) {
     lapBaru: laporan.filter(l => l.progress === 0 || !l.progress).length,
   };
 
+  const filteredLaporan = laporan.filter(item => filterStatusLap === 'semua' ? true : (item.status_validasi || 'menunggu') === filterStatusLap);
+  const filteredIzin = perizinan.filter(item => filterStatusIzin === 'semua' ? true : (item.status_validasi || 'menunggu') === filterStatusIzin);
+  const filteredAbsensi = absensi.filter(item => getLocalYYYYMMDD(item.waktu_masuk) === filterTglAbsen);
+
+  const getPagedData = (dataArray) => {
+    const idxAkhir = currentPage * itemsPerPage;
+    const idxAwal = idxAkhir - itemsPerPage;
+    return dataArray.slice(idxAwal, idxAkhir);
+  };
+
+  const StatusBadge = ({ status }) => {
+    const s = String(status).toLowerCase();
+    let bg = '#fef3c7', col = '#b45309'; 
+    if (s === 'disetujui' || s === '100') { bg = '#ecfdf5'; col = '#047857'; }
+    if (s === 'ditolak') { bg = '#fef2f2'; col = '#b91c1c'; }
+    return <span style={{ padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', backgroundColor: bg, color: col }}>{s === '100' ? '100% Selesai' : s === '50' ? '50% Proses' : s === '0' ? 'Baru Mulai' : s.toUpperCase()}</span>;
+  };
+
   return (
     <AuraBackground>
+      <Toast show={toast.show} type={toast.type} message={toast.msg} onClose={() => setToast({...toast, show:false})} />
       <AppHeader title="Dashboard Kasi Ekbang" email={user.email} onLogout={onLogout} />
       <div style={{ maxWidth: '1200px', margin: '30px auto', padding: '0 20px', flex: 1, width: '100%', boxSizing: 'border-box' }}>
         
@@ -531,7 +689,7 @@ function AdminDashboard({ user, onLogout }) {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '35px' }}>
               <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.75)', backdropFilter: 'blur(10px)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.6)', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}><div style={{ color: theme.teksPudar, fontSize: '14px', fontWeight: '600', marginBottom: '10px' }}>Total Personel PPSU</div><div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}><div style={{ padding: '12px', backgroundColor: '#e0e7ff', borderRadius: '12px', color: '#4f46e5' }}><Icons.User /></div><div style={{ fontSize: '32px', fontWeight: '800', color: theme.teksGelap }}>{statistik.pegawai}</div></div></div>
               <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.75)', backdropFilter: 'blur(10px)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.6)', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}><div style={{ color: theme.teksPudar, fontSize: '14px', fontWeight: '600', marginBottom: '10px' }}>Hadir Hari Ini</div><div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}><div style={{ padding: '12px', backgroundColor: '#dcfce7', borderRadius: '12px', color: '#16a34a' }}><Icons.Absensi /></div><div style={{ fontSize: '32px', fontWeight: '800', color: theme.teksGelap }}>{statistik.hadir}</div></div></div>
-              <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.75)', backdropFilter: 'blur(10px)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.6)', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}><div style={{ color: theme.teksPudar, fontSize: '14px', fontWeight: '600', marginBottom: '10px' }}>Izin / Cuti</div><div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}><div style={{ padding: '12px', backgroundColor: '#fef3c7', borderRadius: '12px', color: '#d97706' }}><Icons.Izin /></div><div style={{ fontSize: '32px', fontWeight: '800', color: theme.teksGelap }}>{statistik.izin}</div></div></div>
+              <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.75)', backdropFilter: 'blur(10px)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.6)', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}><div style={{ color: theme.teksPudar, fontSize: '14px', fontWeight: '600', marginBottom: '10px' }}>Izin / Cuti (Disetujui)</div><div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}><div style={{ padding: '12px', backgroundColor: '#fef3c7', borderRadius: '12px', color: '#d97706' }}><Icons.Izin /></div><div style={{ fontSize: '32px', fontWeight: '800', color: theme.teksGelap }}>{statistik.izin}</div></div></div>
               <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.75)', backdropFilter: 'blur(10px)', padding: '25px', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.6)', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}><div style={{ color: theme.teksPudar, fontSize: '14px', fontWeight: '600', marginBottom: '10px' }}>Total Laporan</div><div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}><div style={{ padding: '12px', backgroundColor: '#e1effe', borderRadius: '12px', color: '#2563eb' }}><Icons.Laporan /></div><div style={{ fontSize: '32px', fontWeight: '800', color: theme.teksGelap }}>{statistik.lapTotal}</div></div></div>
             </div>
             <div style={{ display: 'flex', gap: '30px', flexWrap: 'wrap' }}>
@@ -556,75 +714,206 @@ function AdminDashboard({ user, onLogout }) {
           </div>
         )}
 
+        {/* --- TABEL LAPORAN --- */}
         {activeView === 'laporan' && (
           <div>
-            <button onClick={() => setActiveView('menu')} style={{ marginBottom: '15px', cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.9)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali</button>
-            <div style={{ overflowX: 'auto', backgroundColor: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(10px)', borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid rgba(255,255,255,0.5)' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '700px' }}>
-                <thead style={{backgroundColor: 'rgba(255, 255, 255, 0.5)', borderBottom: '1px solid rgba(0,0,0,0.1)', textAlign: 'left'}}><tr>
-                  <th style={{padding: '15px'}}>Waktu</th><th style={{padding: '15px'}}>Pegawai</th><th style={{padding: '15px'}}>Pekerjaan</th><th style={{padding: '15px'}}>Progress</th><th style={{padding: '15px'}}>Status</th><th style={{padding: '15px'}}>Aksi</th>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <button onClick={() => setActiveView('menu')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.9)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali</button>
+                <h2 style={{ margin: 0, color: theme.teksGelap, fontWeight: '800' }}>Data Laporan</h2>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(255,255,255,0.8)', padding: '8px 15px', borderRadius: '12px' }}>
+                <span style={{fontSize: '14px', fontWeight: 'bold', color: theme.teksPudar}}>Filter Status:</span>
+                <select value={filterStatusLap} onChange={(e) => setFilterStatusLap(e.target.value)} style={{ padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
+                  <option value="semua">Tampilkan Semua</option>
+                  <option value="menunggu">Menunggu</option>
+                  <option value="disetujui">Disetujui</option>
+                  <option value="ditolak">Ditolak</option>
+                </select>
+              </div>
+            </div>
+            
+            <div style={{ overflowX: 'auto', backgroundColor: 'rgba(255, 255, 255, 0.95)', backdropFilter: 'blur(10px)', borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid rgba(255,255,255,0.5)' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '800px' }}>
+                <thead style={{backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left'}}><tr>
+                  <th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Waktu</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Pegawai</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Pekerjaan</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Progress</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Status</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px'}}>Aksi</th>
                 </tr></thead>
-                <tbody>{laporan.map(item => (
-                  <tr key={item.id} style={{borderBottom: '1px solid rgba(0,0,0,0.05)'}}>
-                    <td style={{padding: '15px'}}>{new Date(item.waktu_laporan).toLocaleDateString('id-ID')}</td><td style={{padding: '15px', fontWeight: 'bold'}}>{item.nama_pegawai}</td><td style={{padding: '15px'}}>{item.deskripsi_pekerjaan}</td>
-                    <td style={{padding: '15px', fontWeight: 'bold', color: item.progress === 100 ? theme.hijauBinar : theme.kuning}}>{item.progress}%</td>
-                    <td style={{padding: '15px', fontWeight: 'bold'}}>{item.status_validasi?.toUpperCase() || 'MENUNGGU'}</td>
-                    <td style={{padding: '15px'}}>
-                      <button onClick={() => { setSelectedLaporan(item); setActiveView('validasi_laporan'); }} style={{padding: '8px 12px', backgroundColor: theme.biru, color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold'}}>Lihat & Validasi</button>
+                <tbody>{getPagedData(filteredLaporan).map(item => (
+                  <tr key={item.id} style={{borderBottom: '1px solid #f1f5f9', transition: '0.2s'}}>
+                    <td style={{padding: '18px 20px', fontSize: '14px', color: theme.teksGelap}}>{new Date(item.waktu_laporan).toLocaleString('id-ID')}</td>
+                    <td style={{padding: '18px 20px', fontWeight: 'bold', color: theme.biru, fontSize: '14px'}}>{item.nama_pegawai}</td>
+                    <td style={{padding: '18px 20px', fontSize: '14px', color: theme.teksGelap}}>{item.deskripsi_pekerjaan}</td>
+                    <td style={{padding: '18px 20px'}}><StatusBadge status={item.progress} /></td>
+                    <td style={{padding: '18px 20px'}}><StatusBadge status={item.status_validasi || 'menunggu'} /></td>
+                    <td style={{padding: '18px 20px'}}>
+                      <button onClick={() => { setSelectedLaporan(item); setActiveView('validasi_laporan'); }} style={{padding: '8px 16px', backgroundColor: theme.biru, color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px', boxShadow: '0 4px 6px rgba(77,143,192,0.2)'}}>Lihat & Validasi</button>
                     </td>
                   </tr>
-                ))}</tbody>
+                ))}
+                {filteredLaporan.length === 0 && <tr><td colSpan="6" style={{padding: '30px', textAlign: 'center', color: theme.teksPudar}}>Tidak ada laporan pada status yang dipilih.</td></tr>}
+                </tbody>
               </table>
+              <PaginationControls currentPage={currentPage} setCurrentPage={setCurrentPage} totalPages={Math.ceil(filteredLaporan.length / itemsPerPage)} />
             </div>
           </div>
         )}
 
+        {/* --- DETAIL VALIDASI LAPORAN --- */}
         {activeView === 'validasi_laporan' && selectedLaporan && (
           <div style={{ backgroundColor: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', padding: '30px', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.6)', maxWidth: '600px', margin: '0 auto' }}>
             <div style={{ display: 'flex', alignItems: 'center', marginBottom: '25px', gap: '15px' }}><button onClick={() => {setActiveView('laporan'); setSelectedLaporan(null);}} style={{ cursor: 'pointer', border: 'none', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Batal</button><h2 style={{ margin: 0, color: theme.teksGelap }}>Validasi Laporan</h2></div>
             
             <div style={{ backgroundColor: '#f8fafc', padding: '20px', borderRadius: '16px', marginBottom: '20px', border: '1px solid #e2e8f0' }}>
-              <p><strong>Pegawai:</strong> {selectedLaporan.nama_pegawai}</p>
-              <p><strong>Pekerjaan:</strong> {selectedLaporan.deskripsi_pekerjaan}</p>
-              <p><strong>Progres Dilaporkan:</strong> {selectedLaporan.progress}%</p>
-              <p><strong>Koordinat:</strong> {selectedLaporan.latitude}, {selectedLaporan.longitude}</p>
-              <div style={{marginTop: '15px'}}><strong>Foto Bukti:</strong><br/><img src={selectedLaporan.foto_url || 'https://via.placeholder.com/150'} alt="Bukti Pekerjaan" style={{width: '100%', maxHeight: '200px', objectFit: 'cover', borderRadius: '10px', marginTop: '10px', backgroundColor: '#cbd5e1'}} /></div>
+              <p style={{marginBottom: '10px', fontSize: '14px'}}><strong>Pegawai:</strong> <span style={{color: theme.biru, fontWeight: 'bold'}}>{selectedLaporan.nama_pegawai}</span></p>
+              <p style={{marginBottom: '10px', fontSize: '14px'}}><strong>Pekerjaan:</strong> {selectedLaporan.deskripsi_pekerjaan}</p>
+              <p style={{marginBottom: '10px', fontSize: '14px', display:'flex', alignItems:'center', gap:'10px'}}><strong>Progres Dilaporkan:</strong> <StatusBadge status={selectedLaporan.progress} /></p>
+              <p style={{marginBottom: '10px', fontSize: '14px', display: 'flex', gap: '10px', alignItems: 'center'}}><strong>Titik Lokasi Pekerjaan:</strong> <MapLink lat={selectedLaporan.latitude} lon={selectedLaporan.longitude} /></p>
+              
+              <iframe 
+                title="Lokasi Pekerjaan" width="100%" height="220" 
+                style={{border:0, borderRadius:'12px', marginTop:'10px', boxShadow:'0 4px 6px rgba(0,0,0,0.1)'}} 
+                loading="lazy" allowFullScreen 
+                src={`https://maps.google.com/maps?q=${selectedLaporan.latitude},${selectedLaporan.longitude}&hl=id&z=15&output=embed`}>
+              </iframe>
+
+              <div style={{marginTop: '15px', fontSize: '14px'}}><strong>Foto Bukti Lapangan:</strong><br/><img src={selectedLaporan.foto_url || 'https://via.placeholder.com/150'} alt="Bukti Pekerjaan" style={{width: '100%', maxHeight: '300px', objectFit: 'cover', borderRadius: '12px', marginTop: '10px', border: '2px solid #e2e8f0'}} /></div>
             </div>
 
-            <textarea placeholder="Tambahkan catatan (opsional)..." rows="3" value={catatanValidasi} onChange={e => setCatatanValidasi(e.target.value)} style={{width: '100%', padding: '12px', borderRadius: '10px', border: '1px solid #cbd5e1', marginBottom: '20px', boxSizing: 'border-box'}} />
+            <textarea placeholder="Tambahkan catatan untuk pegawai (opsional)..." rows="3" value={catatanValidasi} onChange={e => setCatatanValidasi(e.target.value)} style={{width: '100%', padding: '15px', borderRadius: '12px', border: '1px solid #cbd5e1', marginBottom: '20px', boxSizing: 'border-box', outline: 'none', fontSize: '14px'}} />
             
             <div style={{ display: 'flex', gap: '15px' }}>
-              <button onClick={() => submitValidasiLaporan('disetujui')} style={{flex: 1, padding: '15px', backgroundColor: theme.hijauBinar, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer'}}>Setujui Laporan</button>
-              <button onClick={() => submitValidasiLaporan('ditolak')} style={{flex: 1, padding: '15px', backgroundColor: theme.merah, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer'}}>Tolak Laporan</button>
+              <button onClick={() => submitValidasiLaporan('disetujui')} style={{flex: 1, padding: '15px', backgroundColor: theme.hijauBinar, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 10px rgba(16,185,129,0.3)'}}>Setujui Laporan</button>
+              <button onClick={() => submitValidasiLaporan('ditolak')} style={{flex: 1, padding: '15px', backgroundColor: theme.merah, color: '#fff', border: 'none', borderRadius: '12px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 10px rgba(239,68,68,0.3)'}}>Tolak Laporan</button>
             </div>
           </div>
         )}
 
-        {['absensi', 'perizinan', 'akun'].includes(activeView) && (
+        {/* --- TABEL ABSENSI (DENGAN TOMBOL "LIHAT DETAIL") --- */}
+        {activeView === 'absensi' && (
           <div>
-            <button onClick={() => setActiveView('menu')} style={{ marginBottom: '15px', cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.9)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali Menu</button>
-            <div style={{ overflowX: 'auto', backgroundColor: 'rgba(255, 255, 255, 0.85)', backdropFilter: 'blur(10px)', borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid rgba(255,255,255,0.5)' }}>
-              
-              {activeView === 'absensi' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead style={{backgroundColor: 'rgba(255, 255, 255, 0.5)', borderBottom: '1px solid rgba(0,0,0,0.1)', textAlign: 'left'}}><tr><th style={{padding: '15px'}}>Email Pegawai</th><th style={{padding: '15px'}}>Jam Masuk</th><th style={{padding: '15px'}}>Jam Keluar</th><th style={{padding: '15px'}}>Lokasi (GPS)</th></tr></thead>
-                  <tbody>{absensi.map(item => (<tr key={item.id} style={{borderBottom: '1px solid rgba(0,0,0,0.05)'}}><td style={{padding: '15px', fontWeight: 'bold'}}>{item.email}</td><td style={{padding: '15px', color: theme.hijauBinar}}>{new Date(item.waktu_masuk).toLocaleString('id-ID')}</td><td style={{padding: '15px', color: item.waktu_keluar ? theme.merah : theme.teksPudar}}>{item.waktu_keluar ? new Date(item.waktu_keluar).toLocaleString('id-ID') : 'Belum Keluar'}</td><td style={{padding: '15px', fontSize: '12px'}}>{item.latitude}, {item.longitude}</td></tr>))}</tbody>
-                </table>
-              )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <button onClick={() => setActiveView('menu')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.9)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali</button>
+                <h2 style={{ margin: 0, color: theme.teksGelap, fontWeight: '800' }}>Data Rekap Absensi</h2>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(255,255,255,0.8)', padding: '8px 15px', borderRadius: '12px' }}>
+                <span style={{fontSize: '14px', fontWeight: 'bold', color: theme.teksPudar}}>Pilih Tanggal:</span>
+                <input type="date" value={filterTglAbsen} onChange={(e) => setFilterTglAbsen(e.target.value)} style={{ padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', cursor: 'pointer', fontWeight: 'bold' }} />
+              </div>
+            </div>
 
-              {activeView === 'perizinan' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead style={{backgroundColor: 'rgba(255, 255, 255, 0.5)', borderBottom: '1px solid rgba(0,0,0,0.1)', textAlign: 'left'}}><tr><th style={{padding: '15px'}}>Email</th><th style={{padding: '15px'}}>Jenis</th><th style={{padding: '15px'}}>Tanggal</th><th style={{padding: '15px'}}>Status</th><th style={{padding: '15px'}}>Aksi</th></tr></thead>
-                  <tbody>{perizinan.map(item => (<tr key={item.id} style={{borderBottom: '1px solid rgba(0,0,0,0.05)'}}><td style={{padding: '15px', fontWeight: 'bold'}}>{item.email}</td><td style={{padding: '15px'}}>{item.jenis_izin}<br/><span style={{fontSize: '12px', color: theme.teksPudar}}>{item.keterangan}</span></td><td style={{padding: '15px', fontSize: '13px'}}>{new Date(item.tanggal_mulai).toLocaleDateString('id-ID')} s/d {new Date(item.tanggal_selesai).toLocaleDateString('id-ID')}</td><td style={{padding: '15px', fontWeight: 'bold', color: item.status_validasi === 'menunggu' ? theme.kuning : item.status_validasi === 'disetujui' ? theme.hijauBinar : theme.merah}}>{item.status_validasi.toUpperCase()}</td><td style={{padding: '15px', display: 'flex', gap: '8px'}}>{item.status_validasi === 'menunggu' && (<><button onClick={() => handleValidasiIzin(item.id, 'disetujui')} style={{padding: '6px 12px', backgroundColor: theme.hijauBinar, color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer'}}>Setujui</button><button onClick={() => handleValidasiIzin(item.id, 'ditolak')} style={{padding: '6px 12px', backgroundColor: theme.merah, color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer'}}>Tolak</button></>)}</td></tr>))}</tbody>
-                </table>
-              )}
+            <div style={{ overflowX: 'auto', backgroundColor: 'rgba(255, 255, 255, 0.95)', backdropFilter: 'blur(10px)', borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid rgba(255,255,255,0.5)' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '800px' }}>
+                <thead style={{backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left'}}><tr><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Email Pegawai</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Jam Masuk</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Jam Keluar</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Aksi</th></tr></thead>
+                <tbody>{getPagedData(filteredAbsensi).map(item => (
+                  <tr key={item.id} style={{borderBottom: '1px solid #f1f5f9'}}>
+                    <td style={{padding: '18px 20px', fontWeight: 'bold', color: theme.biru, fontSize: '14px'}}>{item.email}</td>
+                    <td style={{padding: '18px 20px', color: theme.hijauBinar, fontWeight: '600', fontSize: '14px'}}>{new Date(item.waktu_masuk).toLocaleTimeString('id-ID')} WIB</td>
+                    <td style={{padding: '18px 20px', color: item.waktu_keluar ? theme.merah : theme.teksPudar, fontWeight: '600', fontSize: '14px'}}>{item.waktu_keluar ? new Date(item.waktu_keluar).toLocaleTimeString('id-ID') + ' WIB' : 'Belum Keluar'}</td>
+                    <td style={{padding: '18px 20px'}}>
+                      <button onClick={() => { setSelectedAbsensi(item); setActiveView('detail_absensi'); }} style={{padding: '8px 16px', backgroundColor: theme.biru, color: '#fff', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px', boxShadow: '0 4px 6px rgba(77,143,192,0.2)'}}>Lihat Detail</button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredAbsensi.length === 0 && <tr><td colSpan="4" style={{padding: '30px', textAlign: 'center', color: theme.teksPudar}}>Tidak ada data absensi pada tanggal ini.</td></tr>}
+                </tbody>
+              </table>
+              <PaginationControls currentPage={currentPage} setCurrentPage={setCurrentPage} totalPages={Math.ceil(filteredAbsensi.length / itemsPerPage)} />
+            </div>
+          </div>
+        )}
 
-              {activeView === 'akun' && (
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead style={{backgroundColor: 'rgba(255, 255, 255, 0.5)', borderBottom: '1px solid rgba(0,0,0,0.1)', textAlign: 'left'}}><tr><th style={{padding: '15px'}}>ID</th><th style={{padding: '15px'}}>Email Akun</th><th style={{padding: '15px'}}>Role</th><th style={{padding: '15px'}}>Ubah Role</th></tr></thead>
-                  <tbody>{pengguna.map(item => (<tr key={item.id} style={{borderBottom: '1px solid rgba(0,0,0,0.05)'}}><td style={{padding: '15px'}}>#{item.id}</td><td style={{padding: '15px', fontWeight: 'bold'}}>{item.email}</td><td style={{padding: '15px'}}><span style={{ padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 'bold', backgroundColor: item.role === 'admin' ? '#eff6ff' : '#ecfdf5', color: item.role === 'admin' ? '#1d4ed8' : '#047857' }}>{item.role.toUpperCase()}</span></td><td style={{padding: '15px'}}><select value={item.role} onChange={(e) => handleRoleChange(item.id, e.target.value)} style={{ padding: '8px', borderRadius: '8px', border: '1px solid rgba(0,0,0,0.1)', outline: 'none', cursor: 'pointer', backgroundColor: 'rgba(255,255,255,0.5)' }}><option value="pegawai">Set Pegawai</option><option value="admin">Set Admin</option></select></td></tr>))}</tbody>
-                </table>
-              )}
+        {/* --- CARD DETAIL ABSENSI (KOLOM MASUK & KELUAR BERDAMPINGAN) --- */}
+        {activeView === 'detail_absensi' && selectedAbsensi && (
+          <div style={{ backgroundColor: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(10px)', padding: '30px', borderRadius: '24px', border: '1px solid rgba(255,255,255,0.6)', maxWidth: '900px', margin: '0 auto' }}>
+            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '25px', gap: '15px' }}>
+              <button onClick={() => {setActiveView('absensi'); setSelectedAbsensi(null);}} style={{ cursor: 'pointer', border: 'none', background: 'rgba(0,0,0,0.05)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali</button>
+              <div>
+                <h2 style={{ margin: 0, color: theme.teksGelap }}>Detail Absensi Harian</h2>
+                <p style={{ margin: '5px 0 0 0', color: theme.teksPudar, fontSize: '14px' }}>Pegawai: <strong style={{color: theme.biru}}>{selectedAbsensi.email}</strong> | Tanggal: <strong>{new Date(selectedAbsensi.waktu_masuk).toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</strong></p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap' }}>
+              {/* Kolom Absen Masuk */}
+              <div style={{ flex: '1 1 300px', backgroundColor: '#f0fdf4', padding: '20px', borderRadius: '16px', border: '1px solid #bbf7d0' }}>
+                <h3 style={{ margin: '0 0 15px 0', color: '#166534', borderBottom: '1px solid #bbf7d0', paddingBottom: '10px' }}>ABSEN MASUK</h3>
+                <p style={{marginBottom: '10px', fontSize: '14px'}}><strong>Waktu:</strong> {new Date(selectedAbsensi.waktu_masuk).toLocaleTimeString('id-ID')} WIB</p>
+                <p style={{marginBottom: '10px', fontSize: '14px', display:'flex', gap:'10px', alignItems:'center'}}><strong>Lokasi:</strong> <MapLink lat={selectedAbsensi.latitude_masuk} lon={selectedAbsensi.longitude_masuk} /></p>
+                {selectedAbsensi.latitude_masuk && (
+                  <iframe title="Lokasi Masuk" width="100%" height="150" style={{border:0, borderRadius:'8px', marginTop:'10px'}} loading="lazy" src={`https://maps.google.com/maps?q=${selectedAbsensi.latitude_masuk},${selectedAbsensi.longitude_masuk}&hl=id&z=15&output=embed`}></iframe>
+                )}
+                <div style={{marginTop: '15px', fontSize: '14px'}}><strong>Foto Selfie:</strong><br/>
+                  <img src={selectedAbsensi.foto_url_masuk || 'https://via.placeholder.com/150'} alt="Selfie Masuk" style={{width: '100%', maxHeight: '200px', objectFit: 'cover', borderRadius: '8px', marginTop: '10px', border: '2px solid #bbf7d0'}} />
+                </div>
+              </div>
+
+              {/* Kolom Absen Keluar */}
+              <div style={{ flex: '1 1 300px', backgroundColor: selectedAbsensi.waktu_keluar ? '#fef2f2' : '#f8fafc', padding: '20px', borderRadius: '16px', border: `1px solid ${selectedAbsensi.waktu_keluar ? '#fecaca' : '#e2e8f0'}` }}>
+                <h3 style={{ margin: '0 0 15px 0', color: selectedAbsensi.waktu_keluar ? '#991b1b' : theme.teksPudar, borderBottom: `1px solid ${selectedAbsensi.waktu_keluar ? '#fecaca' : '#e2e8f0'}`, paddingBottom: '10px' }}>ABSEN KELUAR</h3>
+                {!selectedAbsensi.waktu_keluar ? (
+                  <div style={{ textAlign: 'center', padding: '40px 0', color: theme.teksPudar, fontStyle: 'italic' }}>Pegawai belum melakukan absen keluar.</div>
+                ) : (
+                  <>
+                    <p style={{marginBottom: '10px', fontSize: '14px'}}><strong>Waktu:</strong> {new Date(selectedAbsensi.waktu_keluar).toLocaleTimeString('id-ID')} WIB</p>
+                    <p style={{marginBottom: '10px', fontSize: '14px', display:'flex', gap:'10px', alignItems:'center'}}><strong>Lokasi:</strong> <MapLink lat={selectedAbsensi.latitude_keluar} lon={selectedAbsensi.longitude_keluar} /></p>
+                    {selectedAbsensi.latitude_keluar && (
+                      <iframe title="Lokasi Keluar" width="100%" height="150" style={{border:0, borderRadius:'8px', marginTop:'10px'}} loading="lazy" src={`https://maps.google.com/maps?q=${selectedAbsensi.latitude_keluar},${selectedAbsensi.longitude_keluar}&hl=id&z=15&output=embed`}></iframe>
+                    )}
+                    <div style={{marginTop: '15px', fontSize: '14px'}}><strong>Foto Selfie:</strong><br/>
+                      <img src={selectedAbsensi.foto_url_keluar || 'https://via.placeholder.com/150'} alt="Selfie Keluar" style={{width: '100%', maxHeight: '200px', objectFit: 'cover', borderRadius: '8px', marginTop: '10px', border: '2px solid #fecaca'}} />
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* --- TABEL PERIZINAN --- */}
+        {activeView === 'perizinan' && (
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '15px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                <button onClick={() => setActiveView('menu')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.9)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali</button>
+                <h2 style={{ margin: 0, color: theme.teksGelap, fontWeight: '800' }}>Validasi Izin & Cuti</h2>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: 'rgba(255,255,255,0.8)', padding: '8px 15px', borderRadius: '12px' }}>
+                <span style={{fontSize: '14px', fontWeight: 'bold', color: theme.teksPudar}}>Filter Status:</span>
+                <select value={filterStatusIzin} onChange={(e) => setFilterStatusIzin(e.target.value)} style={{ padding: '8px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', cursor: 'pointer', fontWeight: 'bold' }}>
+                  <option value="semua">Tampilkan Semua</option>
+                  <option value="menunggu">Menunggu</option>
+                  <option value="disetujui">Disetujui</option>
+                  <option value="ditolak">Ditolak</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ overflowX: 'auto', backgroundColor: 'rgba(255, 255, 255, 0.95)', backdropFilter: 'blur(10px)', borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid rgba(255,255,255,0.5)' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '800px' }}>
+                <thead style={{backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left'}}><tr><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Email</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Jenis Izin</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Rentang Tanggal</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Status</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Aksi</th></tr></thead>
+                <tbody>{getPagedData(filteredIzin).map(item => (<tr key={item.id} style={{borderBottom: '1px solid #f1f5f9'}}><td style={{padding: '18px 20px', fontWeight: 'bold', color: theme.biru, fontSize: '14px'}}>{item.email}</td><td style={{padding: '18px 20px'}}><div style={{fontWeight: '700', fontSize: '14px', color: theme.teksGelap}}>{item.jenis_izin}</div><div style={{fontSize: '13px', color: theme.teksPudar, marginTop: '4px'}}>{item.keterangan}</div></td><td style={{padding: '18px 20px', fontSize: '14px', color: theme.teksGelap}}>{new Date(item.tanggal_mulai).toLocaleDateString('id-ID')} <br/><span style={{color: theme.teksPudar}}>s/d</span><br/> {new Date(item.tanggal_selesai).toLocaleDateString('id-ID')}</td><td style={{padding: '18px 20px'}}><StatusBadge status={item.status_validasi} /></td><td style={{padding: '18px 20px', display: 'flex', gap: '8px', alignItems: 'center', height: '100%'}}>{item.status_validasi === 'menunggu' ? (<><button onClick={() => handleValidasiIzin(item.id, 'disetujui')} style={{padding: '8px 14px', backgroundColor: theme.hijauBinar, color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px'}}>Setujui</button><button onClick={() => handleValidasiIzin(item.id, 'ditolak')} style={{padding: '8px 14px', backgroundColor: theme.merah, color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold', fontSize: '13px'}}>Tolak</button></>) : <span style={{color: theme.teksPudar, fontSize: '13px', fontStyle: 'italic'}}>- Selesai -</span>}</td></tr>))}
+                {filteredIzin.length === 0 && <tr><td colSpan="5" style={{padding: '30px', textAlign: 'center', color: theme.teksPudar}}>Tidak ada pengajuan izin pada status yang dipilih.</td></tr>}
+                </tbody>
+              </table>
+              <PaginationControls currentPage={currentPage} setCurrentPage={setCurrentPage} totalPages={Math.ceil(filteredIzin.length / itemsPerPage)} />
+            </div>
+          </div>
+        )}
+
+        {/* --- TABEL PENGATURAN AKUN --- */}
+        {activeView === 'akun' && (
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', marginBottom: '20px', gap: '15px' }}>
+              <button onClick={() => setActiveView('menu')} style={{ cursor: 'pointer', border: 'none', background: 'rgba(255,255,255,0.9)', padding: '10px 15px', borderRadius: '12px', fontWeight: 'bold' }}>← Kembali</button>
+              <h2 style={{ margin: 0, color: theme.teksGelap, fontWeight: '800' }}>Pengaturan Akun</h2>
+            </div>
+            <div style={{ overflowX: 'auto', backgroundColor: 'rgba(255, 255, 255, 0.95)', backdropFilter: 'blur(10px)', borderRadius: '16px', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', border: '1px solid rgba(255,255,255,0.5)' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '600px' }}>
+                <thead style={{backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0', textAlign: 'left'}}><tr><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>ID Akun</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Email Terdaftar</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Role Saat Ini</th><th style={{padding: '18px 20px', color: theme.teksPudar, fontSize: '13px', textTransform: 'uppercase'}}>Ubah Role</th></tr></thead>
+                <tbody>{getPagedData(pengguna).map(item => (<tr key={item.id} style={{borderBottom: '1px solid #f1f5f9'}}><td style={{padding: '18px 20px', color: theme.teksPudar, fontWeight: 'bold'}}>#{item.id}</td><td style={{padding: '18px 20px', fontWeight: 'bold', color: theme.teksGelap, fontSize: '14px'}}>{item.email}</td><td style={{padding: '18px 20px'}}><span style={{ padding: '6px 16px', borderRadius: '20px', fontSize: '13px', fontWeight: 'bold', backgroundColor: item.role === 'admin' ? '#eff6ff' : '#ecfdf5', color: item.role === 'admin' ? '#1d4ed8' : '#047857' }}>{item.role.toUpperCase()}</span></td><td style={{padding: '18px 20px'}}><select value={item.role} onChange={(e) => handleRoleChange(item.id, e.target.value)} style={{ padding: '10px', borderRadius: '8px', border: '1px solid #cbd5e1', outline: 'none', cursor: 'pointer', backgroundColor: '#fff', fontSize: '13px', fontWeight: 'bold', color: theme.teksGelap }}><option value="pegawai">Jadikan Pegawai</option><option value="admin">Jadikan Admin</option></select></td></tr>))}</tbody>
+              </table>
+              <PaginationControls currentPage={currentPage} setCurrentPage={setCurrentPage} totalPages={Math.ceil(pengguna.length / itemsPerPage)} />
             </div>
           </div>
         )}
