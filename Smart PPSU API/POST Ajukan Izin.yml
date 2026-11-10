@@ -1,0 +1,16 @@
+info:
+  name: POST Ajukan Izin
+  type: http
+  seq: 11
+
+http:
+  method: POST
+  url: http://localhost:5000/api/perizinan
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
