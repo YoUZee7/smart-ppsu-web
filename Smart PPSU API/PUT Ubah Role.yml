@@ -1,0 +1,16 @@
+info:
+  name: PUT Ubah Role
+  type: http
+  seq: 8
+
+http:
+  method: PUT
+  url: http://localhost:5000/api/pengguna/3/role
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
