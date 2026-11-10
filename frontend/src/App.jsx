@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 
-const API_URL = import.meta.env.DEV ? 'http://localhost:5000/api' : import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.DEV ? 'http://localhost:5000/api' : 'https://smart-ppsu-api.vercel.app/api'; 
 const theme = { hijau: '#57B580', biru: '#4D8FC0', bg: '#f4f7f6', putih: '#ffffff', teksGelap: '#2c3e50', teksPudar: '#7f8c8d', hijauBinar: '#10B981', merah: '#ef4444', kuning: '#f59e0b' };
 
 const getLocalYYYYMMDD = (dateValue) => {
