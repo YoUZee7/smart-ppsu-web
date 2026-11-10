@@ -6,6 +6,16 @@ info:
 http:
   method: POST
   url: http://localhost:5000/api/laporan
+  body:
+    type: json
+    data: |-
+      {
+        "nama_pegawai": "Yosua Zeser",
+        "deskripsi_pekerjaan": "Membersihkan saluran air di Jl. Merdeka",
+        "foto_url": "https://contoh.com/foto1.jpg",
+        "latitude": -6.175110,
+        "longitude": 106.865036
+      }
   auth: inherit
 
 settings:

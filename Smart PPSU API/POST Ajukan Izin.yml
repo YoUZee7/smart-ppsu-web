@@ -6,6 +6,16 @@ info:
 http:
   method: POST
   url: http://localhost:5000/api/perizinan
+  body:
+    type: json
+    data: |-
+      {
+        "pengguna_id": 4,
+        "jenis_izin": "Sakit",
+        "keterangan": "Demam tinggi dan flu",
+        "tanggal_mulai": "2026-11-12",
+        "tanggal_selesai": "2026-11-13"
+      }
   auth: inherit
 
 settings:

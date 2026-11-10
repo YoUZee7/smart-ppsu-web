@@ -6,6 +6,15 @@ info:
 http:
   method: POST
   url: http://localhost:5000/api/absensi
+  body:
+    type: json
+    data: |-
+      {
+        "pengguna_id": 4,
+        "latitude": -6.200000,
+        "longitude": 106.816666,
+        "tipe": "masuk" 
+      }
   auth: inherit
 
 settings:

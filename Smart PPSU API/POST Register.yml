@@ -6,6 +6,13 @@ info:
 http:
   method: POST
   url: http://localhost:5000/api/register
+  body:
+    type: json
+    data: |-
+      {
+        "email": "testpegawai@gmail.com",
+        "password": "rahasia123"
+      }
   auth: inherit
 
 settings:

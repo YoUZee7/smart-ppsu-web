@@ -6,6 +6,12 @@ info:
 http:
   method: PUT
   url: http://localhost:5000/api/perizinan/4/status
+  body:
+    type: json
+    data: |-
+      {
+        "status_validasi": "disetujui"
+      }
   auth: inherit
 
 settings:

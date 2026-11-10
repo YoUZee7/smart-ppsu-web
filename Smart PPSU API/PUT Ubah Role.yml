@@ -5,7 +5,13 @@ info:
 
 http:
   method: PUT
-  url: http://localhost:5000/api/pengguna/3/role
+  url: http://localhost:5000/api/pengguna/4/role
+  body:
+    type: json
+    data: |-
+      {
+        "role": "pegawai"
+      }
   auth: inherit
 
 settings:

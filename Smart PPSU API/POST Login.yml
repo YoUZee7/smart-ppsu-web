@@ -6,6 +6,13 @@ info:
 http:
   method: POST
   url: http://localhost:5000/api/login
+  body:
+    type: json
+    data: |-
+      {
+        "email": "testpegawai@gmail.com",
+        "password": "passwordbaru123"
+      }
   auth: inherit
 
 settings:
